@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OliveScout - Melbourne Olive Tree Foraging Hotspots</title>
+    
+    <!-- Google Fonts: Outfit & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Leaflet.js CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Custom Style -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation & Control Panel -->
+        <aside class="sidebar">
+            <header class="app-header">
+                <div class="logo-area">
+                    <span class="logo-icon"><i data-lucide="leaf"></i></span>
+                    <h1>OliveScout</h1>
+                </div>
+                <p class="subtitle">Foraging Hotspot & Tree Canopy Mapper</p>
+            </header>
+
+            <!-- Search & Geolocation -->
+            <section class="section card search-card">
+                <div class="section-title">
+                    <i data-lucide="map-pin"></i>
+                    <h2>Target Location</h2>
+                </div>
+                <div class="search-input-wrapper">
+                    <input type="text" id="location-input" placeholder="Type suburb (e.g. Reservoir, VIC)..." value="Reservoir, VIC">
+                    <button id="search-btn" class="icon-btn" title="Search Location"><i data-lucide="search"></i></button>
+                </div>
+                <div id="suggestions-box" class="suggestions-box hidden"></div>
+                <p class="coordinates-display">
+                    Lat: <span id="current-lat">-37.71670</span> | Lon: <span id="current-lon">145.00000</span>
+                </p>
+            </section>
+
+            <!-- Map Controls -->
+            <section class="section card controls-card">
+                <div class="section-title">
+                    <i data-lucide="sliders"></i>
+                    <h2>Mapping Controls</h2>
+                </div>
+                
+                <div class="control-group">
+                    <div class="slider-header">
+                        <label for="radius-slider">Search Radius</label>
+                        <span class="slider-val" id="radius-val">10 km</span>
+                    </div>
+                    <input type="range" id="radius-slider" min="1" max="20" step="1" value="10">
+                </div>
+
+                <div class="control-group">
+                    <div class="slider-header">
+                        <label for="eps-slider">Hotspot Closeness (Epsilon)</label>
+                        <span class="slider-val" id="eps-val">150 m</span>
+                    </div>
+                    <input type="range" id="eps-slider" min="50" max="400" step="10" value="150">
+                    <span class="slider-desc">Max distance between trees in a hotspot</span>
+                </div>
+
+                <div class="control-group">
+                    <div class="slider-header">
+                        <label for="min-samples-slider">Min Hotspot Size</label>
+                        <span class="slider-val" id="min-samples-val">3 trees</span>
+                    </div>
+                    <input type="range" id="min-samples-slider" min="2" max="8" step="1" value="3">
+                    <span class="slider-desc">Min trees required to declare a hotspot zone</span>
+                </div>
+
+                <button id="refresh-btn" class="primary-btn">
+                    <i data-lucide="refresh-cw"></i>
+                    Scan & Update Map
+                </button>
+            </section>
+
+            <!-- Statistics Dashboard -->
+            <section class="section card stats-card">
+                <div class="section-title">
+                    <i data-lucide="bar-chart-3"></i>
+                    <h2>Data Dashboard</h2>
+                </div>
+                <div class="stats-grid">
+                    <div class="stat-box">
+                        <span class="stat-num" id="stat-total">0</span>
+                        <span class="stat-label">Trees Found</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-num" id="stat-hotspots">0</span>
+                        <span class="stat-label">Active Hotspots</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-num" id="stat-council">0</span>
+                        <span class="stat-label">Council Trees</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-num" id="stat-science">0</span>
+                        <span class="stat-label">Foraged/Spotted</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Export -->
+            <section class="section card export-card">
+                <div class="section-title">
+                    <i data-lucide="download"></i>
+                    <h2>Export Spatial Data</h2>
+                </div>
+                <div class="btn-group">
+                    <button id="export-kml" class="secondary-btn"><i data-lucide="map"></i> Google Earth (KML)</button>
+                    <button id="export-csv" class="secondary-btn"><i data-lucide="table"></i> Spreadsheet (CSV)</button>
+                </div>
+            </section>
+        </aside>
+
+        <!-- Main Display / Map Area -->
+        <main class="main-content">
+            <!-- Map Container -->
+            <div id="map"></div>
+
+            <!-- Hotspots Drawer Panel -->
+            <div id="hotspots-panel" class="hotspots-panel">
+                <button id="panel-toggle" class="panel-toggle" title="Toggle Hotspots List">
+                    <i data-lucide="chevron-up" id="toggle-icon"></i>
+                    <span class="toggle-text">Show Density Hotspots</span>
+                </button>
+                <div class="panel-content">
+                    <div class="panel-header">
+                        <h3>Density Hotspots</h3>
+                        <p>Clustered concentrations of harvesting zones nearby</p>
+                    </div>
+                    <div id="hotspots-list" class="hotspots-list">
+                        <div class="empty-list-message">No hotspots found. Adjust sliders or run a scan.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Loading overlay -->
+            <div id="loading-overlay" class="loading-overlay hidden">
+                <div class="spinner-box">
+                    <div class="spinner"></div>
+                    <h3 id="loading-status">Analyzing coordinates...</h3>
+                    <p id="loading-substatus">Querying databases (iNaturalist, ALA, Council)...</p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- QR Code Modal -->
+    <div id="qr-modal" class="modal hidden">
+        <div class="modal-content">
+            <button id="close-modal-btn" class="close-btn" title="Close modal">&times;</button>
+            <div class="modal-header">
+                <i data-lucide="smartphone"></i>
+                <h3>Send to Phone</h3>
+            </div>
+            <div class="qr-container">
+                <img id="qr-image" src="" alt="Google Maps QR Code">
+            </div>
+            <p class="qr-instructions">Scan this QR Code with your phone camera to instantly open these exact coordinates in Google Maps.</p>
+            <a id="direct-maps-link" href="#" target="_blank" class="primary-btn">
+                <i data-lucide="external-link"></i>
+                Open Google Maps on Desktop
+            </a>
+        </div>
+    </div>
+
+    <!-- Leaflet.js Script -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    
+    <!-- Application Logic -->
+    <script src="app.js"></script>
+</body>
+</html>

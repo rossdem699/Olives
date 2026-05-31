@@ -1,0 +1,22 @@
+# Virtual environment
+venv/
+.venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Generated spatial datasets and maps
+olive_locations.csv
+olive_locations.kml
+olive_map.html
+reservoir_olives.csv
+
+# Temporary test scripts
+test_*.py
+
+# Lock files and system files
+.~lock.*
+.DS_Store
